@@ -1,0 +1,164 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+  <meta name="viewport"
+content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+<title>Shadow of the Monarch - Intro</title>
+
+<style>
+
+#fullscreenBtn {
+    position: fixed;
+
+    /* Safe distance below Android status bar */
+    top: max(55px, calc(env(safe-area-inset-top) + 25px));
+
+    right: max(18px, env(safe-area-inset-right));
+
+    z-index: 99999;
+
+    padding: 13px 20px;
+    background: rgba(35, 55, 110, 0.95);
+    color: white;
+    border: 1px solid #9bbaff;
+    border-radius: 6px;
+
+    font-size: 13px;
+    letter-spacing: 2px;
+
+    display: block;
+    visibility: visible;
+}
+#skip {
+    position: fixed;
+    right: max(18px, env(safe-area-inset-right));
+    bottom: max(25px, env(safe-area-inset-bottom));
+    z-index: 99999;
+
+    display: block;
+    visibility: visible;
+    opacity: 1;
+
+    padding: 14px 22px;
+    background: rgba(10, 15, 40, 0.95);
+    color: white;
+    border: 1px solid #9bbaff;
+    border-radius: 6px;
+
+    font-size: 14px;
+    letter-spacing: 2px;
+    cursor: pointer;
+}
+
+video {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+    background: #000;
+    z-index: 1;
+}
+
+#fullscreenBtn,
+#skip {
+    z-index: 99999;
+}
+  
+</style>
+</head>
+
+<body>
+
+<!-- INTRO VIDEO -->
+<video id="movie" playsinline preload="auto">
+    <source src="assets/intro.mp4" type="video/mp4">
+</video>
+
+<!-- FULLSCREEN BUTTON -->
+<button id="fullscreenBtn">⛶ FULL SCREEN</button>
+
+<!-- SKIP INTRO -->
+<button id="skip">SKIP INTRO »</button>
+
+<!-- VIDEO FALLBACK -->
+<div id="fallback">
+    <div>
+        <h1>THE VOID AWAKENS</h1>
+        <p>Intro video could not be loaded.</p>
+        <button onclick="finish()">CONTINUE</button>
+    </div>
+</div>
+
+<script>
+
+const movie = document.getElementById("movie");
+const fullscreenBtn = document.getElementById("fullscreenBtn");
+const fallback = document.getElementById("fallback");
+
+/* FULLSCREEN FUNCTION */
+async function enterFullscreen() {
+    try {
+        if (!document.fullscreenElement) {
+            await document.documentElement.requestFullscreen();
+        }
+    } catch (error) {
+        console.error("Fullscreen error:", error);
+        alert("Please try fullscreen again.");
+    }
+}
+
+/* FULLSCREEN BUTTON */
+fullscreenBtn.addEventListener("click", enterFullscreen);
+
+/* UPDATE BUTTON TEXT */
+document.addEventListener("fullscreenchange", () => {
+    fullscreenBtn.textContent = document.fullscreenElement
+        ? "⛶ EXIT FULL SCREEN"
+        : "⛶ FULL SCREEN";
+});
+
+/* EXIT FULLSCREEN */
+fullscreenBtn.addEventListener("click", async () => {
+    if (document.fullscreenElement) {
+        try {
+            await document.exitFullscreen();
+        } catch (error) {
+            console.log(error);
+        }
+    }
+});
+
+/* FINISH INTRO */
+function finish() {
+    window.location.href = "title.html";
+}
+
+/* VIDEO ENDED */
+movie.addEventListener("ended", finish);
+
+/* VIDEO ERROR */
+movie.addEventListener("error", () => {
+    movie.style.display = "none";
+    fallback.style.display = "flex";
+});
+
+/* SKIP INTRO */
+document.getElementById("skip").addEventListener("click", finish);
+
+/* START VIDEO */
+movie.play().catch(error => {
+    console.log("Video playback needs user interaction:", error);
+    movie.controls = true;
+});
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Shadow of the Monarch — The Shattered Realm</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02030a;color:#fff;font-family:Georgia,serif;touch-action:none}#world{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}.brand{position:absolute;top:14px;left:16px;font-size:12px;letter-spacing:.2em;color:#b8c9ff;text-shadow:0 0 12px #587cff}
+#objective{position:absolute;top:38px;left:16px;color:#aeb9d8;font:12px Arial}.counter{position:absolute;top:14px;right:16px;color:#d8e1ff;font:13px Arial}
+#joy{position:absolute;left:22px;bottom:24px;width:116px;height:116px;border:1px solid #9eb3ff66;border-radius:50%;background:#18244b55;pointer-events:auto}
+#nub{position:absolute;width:48px;height:48px;border-radius:50%;background:#8da8ff99;border:1px solid #c8d4ff;left:33px;top:33px}
+#jump{position:absolute;right:24px;bottom:38px;width:78px;height:78px;border-radius:50%;border:1px solid #b9caff;background:#354c9b99;color:#fff;pointer-events:auto}
+#hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font:11px Arial;color:#8e9dc4;white-space:nowrap}
+#complete{display:none;position:fixed;inset:0;background:#02030ad9;place-items:center;text-align:center;padding:20px}#complete h1{letter-spacing:.15em;color:#c8d6ff}
+@media(orientation:portrait){#rotate{display:grid}}#rotate{display:none;position:fixed;inset:0;background:#050714;z-index:5;place-items:center;text-align:center;padding:20px}
+</style></head><body><div id="world"></div>
+<div id="rotate"><div><h2>ROTATE TO LANDSCAPE</h2><p>This realm is designed for wide screens.</p></div></div>
+<div id="hud"><div class="brand">SHADOW OF THE MONARCH</div><div id="objective">Find the eight lost star fragments.</div><div class="counter" id="count">FRAGMENTS 0 / 8</div>
+<div id="joy"><div id="nub"></div></div><button id="jump">JUMP</button><div id="hint">WASD / ARROWS or touch joystick · SPACE to jump</div></div>
+<div id="complete"><div><h1>THE SHARDS REMEMBER</h1><p>You have gathered the lost fragments.</p><button onclick="location.reload()">PLAY AGAIN</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const root=document.getElementById('world'),scene=new THREE.Scene();scene.background=new THREE.Color(0x030511);scene.fog=new THREE.FogExp2(0x030511,.012);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);camera.position.set(0,5,10);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x9ebaff,0x151020,1.7));const sun=new THREE.DirectionalLight(0x9bb8ff,2.2);sun.position.set(-8,15,7);sun.castShadow=true;scene.add(sun);
+const mat=(c,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
+const stone=mat(0x252b49),dark=mat(0x10152b),glow=new THREE.MeshStandardMaterial({color:0x6da8ff,emissive:0x245dff,emissiveIntensity:2,roughness:.3});
+const ground=new THREE.Mesh(new THREE.CylinderGeometry(8,10,2,9),stone);ground.position.y=-1;ground.receiveShadow=true;scene.add(ground);
+for(let i=0;i<9;i++){const a=i*Math.PI*2/9,r=15+Math.random()*7;const island=new THREE.Mesh(new THREE.ConeGeometry(4+Math.random()*2,7,7),dark);island.position.set(Math.cos(a)*r,-1+Math.random()*3,Math.sin(a)*r-12);island.rotation.z=Math.PI;scene.add(island);const cap=new THREE.Mesh(new THREE.CylinderGeometry(4,3.6,.6,7),stone);cap.position.set(island.position.x,island.position.y+2,island.position.z);scene.add(cap)}
+// distant ringed world
+const planet=new THREE.Mesh(new THREE.SphereGeometry(5,32,24),new THREE.MeshStandardMaterial({color:0x293a72,emissive:0x101b4a,roughness:.9}));planet.position.set(22,17,-55);scene.add(planet);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(7,.13,8,100),mat(0x829dff,.35,.8));ring.position.copy(planet.position);ring.rotation.x=1.15;scene.add(ring);
+// stars
+const starGeo=new THREE.BufferGeometry(),pts=[];for(let i=0;i<1600;i++)pts.push((Math.random()-.5)*180,(Math.random()-.5)*100,(Math.random()-.5)*180-30);starGeo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xb9ceff,size:.16})));
+function pillar(x,z,h){const p=new THREE.Mesh(new THREE.CylinderGeometry(.35,.5,h,6),stone);p.position.set(x,h/2,z);p.castShadow=true;scene.add(p);const top=new THREE.Mesh(new THREE.BoxGeometry(1.1,.25,1.1),dark);top.position.set(x,h,z);scene.add(top)}
+pillar(-5,-4,3);pillar(5,-5,4);pillar(-6,4,2.5);pillar(6,3,3.5);
+// monarch avatar: cloak, hood, glowing eyes
+const player=new THREE.Group();const cloak=new THREE.Mesh(new THREE.ConeGeometry(.72,2,8),dark);cloak.position.y=1;cloak.castShadow=true;player.add(cloak);
+const hood=new THREE.Mesh(new THREE.SphereGeometry(.48,16,12),mat(0x080b18));hood.position.y=2.05;player.add(hood);
+const face=new THREE.Mesh(new THREE.BoxGeometry(.48,.16,.12),glow);face.position.set(0,2.02,-.42);player.add(face);
+const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.58,12,8),dark);shoulder.scale.set(1,.42,.65);shoulder.position.y=1.55;player.add(shoulder);player.position.set(0,0,3);scene.add(player);
+// fragments
+const shards=[];for(let i=0;i<8;i++){const a=i*Math.PI/4,r=4.5+(i%3)*1.2;const g=new THREE.Mesh(new THREE.OctahedronGeometry(.42),glow);g.position.set(Math.cos(a)*r,.9,Math.sin(a)*r-2);scene.add(g);shards.push(g)}
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space')jump()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let vx=0,vz=0,vy=0,onGround=true,got=0,joyX=0,joyY=0;
+function jump(){if(onGround){vy=.19;onGround=false}}
+document.getElementById('jump').addEventListener('pointerdown',e=>{e.preventDefault();jump()});
+const joy=document.getElementById('joy'),nub=document.getElementById('nub');let active=false;
+joy.addEventListener('pointerdown',e=>{active=true;joy.setPointerCapture(e.pointerId);moveJoy(e)});
+joy.addEventListener('pointermove',e=>{if(active)moveJoy(e)});
+function moveJoy(e){const r=joy.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),d=Math.min(40,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);joyX=Math.cos(a)*d/40;joyY=Math.sin(a)*d/40;nub.style.left=(33+joyX*30)+'px';nub.style.top=(33+joyY*30)+'px'}
+function release(){active=false;joyX=joyY=0;nub.style.left='33px';nub.style.top='33px'}joy.addEventListener('pointerup',release);joy.addEventListener('pointercancel',release);
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime(),dt=Math.min(clock.getDelta(),.04);
+shards.forEach((s,i)=>{s.rotation.y+=.018;s.position.y=.9+Math.sin(t*2+i)*.2;if(s.visible&&player.position.distanceTo(s.position)<1.35){s.visible=false;got++;document.getElementById('count').textContent=`FRAGMENTS ${got} / 8`;if(got===8)document.getElementById('complete').style.display='grid'}});
+let ix=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyX,iz=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+joyY;const len=Math.hypot(ix,iz);if(len>1){ix/=len;iz/=len}
+const speed=.105;player.position.x+=ix*speed;player.position.z+=iz*speed;player.position.x=THREE.MathUtils.clamp(player.position.x,-7,7);player.position.z=THREE.MathUtils.clamp(player.position.z,-7,7);
+vy-=.009;player.position.y+=vy;if(player.position.y<=0){player.position.y=0;vy=0;onGround=true}if(len>.1)player.rotation.y=Math.atan2(ix,iz);
+const target=new THREE.Vector3(player.position.x,player.position.y+3.2,player.position.z+7);camera.position.lerp(target,.08);camera.lookAt(player.position.x,player.position.y+1,player.position.z-1);
+renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>

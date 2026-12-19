@@ -1,0 +1,1153 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050813">
+<title>SHADOW OF THE MONARCH — The Forgotten Forest</title>
+
+<style>
+*{box-sizing:border-box}
+html,body{
+ margin:0;width:100%;height:100%;overflow:hidden;
+ background:#030610;color:#eaf5ff;
+ font-family:Georgia,"Times New Roman",serif;
+ touch-action:none;
+}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+
+#loading{
+ position:fixed;inset:0;z-index:20;
+ display:flex;flex-direction:column;
+ align-items:center;justify-content:center;
+ text-align:center;padding:28px;
+ background:radial-gradient(ellipse at 50% 45%,#15234a,#070d20 50%,#02040b);
+}
+#loading h1{
+ font-size:clamp(25px,7vw,48px);
+ letter-spacing:.18em;margin:0 0 12px;
+ text-shadow:0 0 22px #5ca9ff;
+}
+#loading p{
+ font:12px Arial,sans-serif;
+ letter-spacing:.28em;color:#9bb9dc;
+}
+#loadTrack{
+ width:min(270px,75vw);height:3px;
+ background:#23314b;margin-top:25px;
+}
+#loadBar{
+ height:100%;width:0;background:#8bd8ff;
+ box-shadow:0 0 14px #62c8ff;
+ transition:width .25s;
+}
+#loadStatus{
+ font:11px Arial,sans-serif;
+ color:#91a8c8;margin-top:12px;
+}
+#start,#retry{
+ margin-top:22px;padding:13px 24px;
+ border:1px solid #91d8ff;
+ background:#0b1b32;color:#dff7ff;
+ letter-spacing:.18em;font-size:12px;
+}
+#retry{display:none}
+#err{
+ display:none;max-width:600px;margin-top:14px;
+ color:#ffb9b9;font:12px/1.5 Arial,sans-serif;
+ white-space:pre-wrap;
+}
+
+#hud{
+ position:fixed;inset:0;z-index:5;
+ pointer-events:none;display:none;
+}
+#mission{
+ position:absolute;
+ top:calc(env(safe-area-inset-top) + 18px);
+ left:18px;font:11px Arial,sans-serif;
+ letter-spacing:.16em;color:#c6e8ff;
+ text-shadow:0 1px 5px #000;
+}
+#caption{
+ position:absolute;left:8%;right:8%;bottom:17%;
+ text-align:center;
+ font-size:clamp(15px,4vw,23px);
+ letter-spacing:.12em;color:#e5f5ff;
+ text-shadow:0 2px 12px #000;
+ opacity:0;transition:opacity .6s;
+}
+#skip{
+ pointer-events:auto;position:absolute;
+ top:calc(env(safe-area-inset-top) + 14px);
+ right:15px;border:1px solid #9ccfff88;
+ background:#061020aa;color:#e8f6ff;
+ padding:10px 14px;font:11px Arial,sans-serif;
+ letter-spacing:.14em;
+}
+#controls{
+ display:none;position:absolute;inset:0;
+ pointer-events:none;
+}
+#stickBase{
+ position:absolute;left:24px;
+ bottom:calc(env(safe-area-inset-bottom) + 25px);
+ width:118px;height:118px;
+ border:1px solid #a8d9ff66;border-radius:50%;
+ background:#07162966;pointer-events:auto;
+}
+#stick{
+ position:absolute;left:37px;top:37px;
+ width:44px;height:44px;border-radius:50%;
+ background:#9ddaff66;border:1px solid #d5f0ff;
+}
+#jump{
+ pointer-events:auto;position:absolute;
+ right:28px;
+ bottom:calc(env(safe-area-inset-bottom) + 37px);
+ width:72px;height:72px;border-radius:50%;
+ border:1px solid #bce7ff;
+ background:#102b48aa;color:white;
+ font:11px Arial,sans-serif;letter-spacing:.1em;
+}
+#hint{
+ position:absolute;
+ right:18px;top:calc(env(safe-area-inset-top) + 18px);
+ font:10px Arial,sans-serif;color:#b8d7ed;
+ text-align:right;
+}
+#rotate{
+ display:none;position:fixed;inset:0;z-index:30;
+ background:#030610;color:#dff4ff;
+ align-items:center;justify-content:center;
+ text-align:center;padding:30px;
+ font:14px Arial,sans-serif;
+}
+@media(orientation:portrait){
+ #rotate{display:flex}
+}
+</style>
+</head>
+
+<body>
+
+<div id="loading">
+ <h1>SHADOW OF THE MONARCH</h1>
+ <p>THE FORGOTTEN FOREST</p>
+
+ <div id="loadTrack">
+  <div id="loadBar"></div>
+ </div>
+
+ <div id="loadStatus">PREPARING THE REALM…</div>
+ <button id="start" style="display:none">BEGIN CINEMATIC</button>
+ <button id="retry">RETRY LOADING</button>
+ <div id="err"></div>
+</div>
+
+<div id="rotate">
+ ROTATE YOUR PHONE TO LANDSCAPE
+ <br><br>
+ THE REALM AWAITS.
+</div>
+
+<div id="hud">
+ <div id="mission">
+  MISSION 01<br>
+  AWAKEN IN THE FORGOTTEN FOREST
+ </div>
+
+ <div id="hint">
+  MOVE: JOYSTICK / WASD<br>
+  JUMP: BUTTON / SPACE
+ </div>
+
+ <button id="skip">SKIP INTRO</button>
+ <div id="caption"></div>
+
+ <div id="controls">
+  <div id="stickBase">
+   <div id="stick"></div>
+  </div>
+  <button id="jump">JUMP</button>
+ </div>
+</div>
+
+<script type="module">
+const DEFAULT_HERO =
+  "assets/charecters/526905805_1797620364303303.png";
+// ==========================================
+// THREE.JS LOADER
+// ==========================================
+
+const $ = id => document.getElementById(id);
+
+const status = $("loadStatus");
+const bar = $("loadBar");
+const err = $("err");
+
+let THREE;
+
+async function loadThree(){
+
+ const sources = [
+  "./libs/three.module.js",
+  "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "https://unpkg.com/three@0.160.0/build/three.module.js"
+ ];
+
+ let lastError;
+
+ for(let i=0;i<sources.length;i++){
+
+  try{
+   status.textContent =
+    i===0
+    ? "CHECKING LOCAL 3D ENGINE…"
+    : "CONNECTING TO 3D ENGINE…";
+
+   const module = await import(sources[i]);
+
+   return module;
+
+  }catch(error){
+   lastError=error;
+  }
+ }
+
+ throw lastError || new Error("Three.js could not load.");
+}
+
+
+// ==========================================
+// GLOBAL VARIABLES
+// ==========================================
+
+let scene;
+let camera;
+let renderer;
+let clock;
+
+let player;
+let stars;
+let earth;
+
+let started=false;
+let cinematic=false;
+let gameplay=false;
+
+let phase=0;
+let phaseStart=0;
+
+let playerVelocity=0;
+let moveX=0;
+let moveZ=0;
+let jumpQueued=false;
+
+let yaw=0;
+let heroMoveTime = 0;
+let heroFacing = 1;
+let heroBob = 0;
+let heroBaseScale = 1;
+let heroMoveTime = 0;
+let heroFacing = 1;
+
+// ==========================================
+// CINEMATIC STORY
+// ==========================================
+
+const captions=[
+ "Beyond the stars, a forgotten world waits.",
+ "A soul falls through the silence between worlds.",
+ "The sky tears open. The forest calls.",
+ "An ancient land sleeps beneath the mist.",
+ "THE WORLD REMEMBERS.",
+ "A new scar is carved into the earth.",
+ "Something ancient stirs below.",
+ "A faint light answers the darkness.",
+ "OPEN YOUR EYES."
+];
+
+const phases=[
+ 3.5,4.2,4.2,4.5,2.3,
+ 3.2,3.5,3.8,3.2
+];
+
+function setPhase(n){
+
+ phase=n;
+ phaseStart=clock.elapsedTime;
+
+ $("caption").textContent=captions[n]||"";
+ $("caption").style.opacity="1";
+}
+
+
+// ==========================================
+// MATERIAL HELPERS
+// ==========================================
+
+function mat(
+ color,
+ roughness=1,
+ metalness=0,
+ emissive=0x000000,
+ intensity=0
+){
+ return new THREE.MeshStandardMaterial({
+  color,
+  roughness,
+  metalness,
+  emissive,
+  emissiveIntensity:intensity
+ });
+}
+
+function addMesh(parent,geo,material,x,y,z){
+
+ const mesh=new THREE.Mesh(geo,material);
+
+ mesh.position.set(x,y,z);
+
+ parent.add(mesh);
+
+ return mesh;
+}
+
+
+// ==========================================
+// FOREST TREE GENERATION
+// ==========================================
+
+function makeTree(x,z,s=1){
+
+ const group=new THREE.Group();
+
+ group.position.set(x,0,z);
+ group.scale.setScalar(s);
+
+ const trunk=mat(0x211d20);
+ const leaf1=mat(0x102b2a);
+ const leaf2=mat(0x173b38);
+
+ addMesh(
+  group,
+  new THREE.CylinderGeometry(.18,.34,3.8,7),
+  trunk,0,1.9,0
+ );
+
+ for(let i=0;i<4;i++){
+
+  const cone=addMesh(
+   group,
+   new THREE.ConeGeometry(1.35-i*.2,2.7,7),
+   i%2?leaf1:leaf2,
+   0,3.4+i*.85,0
+  );
+
+  cone.rotation.y=i*.5;
+ }
+
+ scene.add(group);
+}
+
+
+// ==========================================
+// MAIN CHARACTER
+// ==========================================
+
+ 
+function createBoy() {
+  const group = new THREE.Group();
+  const loader = new THREE.TextureLoader();
+
+  loader.load(DEFAULT_HERO, (texture) => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+
+    const material = new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      depthWrite: false
+    });
+
+    const hero = new THREE.Sprite(material);
+
+    hero.scale.set(3, 4, 1);
+    hero.position.set(0, 2, 0);
+
+    group.add(hero);
+
+    group.userData.sprite = hero;
+    group.userData.baseWidth = 3;
+    group.userData.baseHeight = 4;
+  }, undefined, (error) => {
+    console.error("Hero loading failed:", error);
+  });
+
+  scene.add(group);
+  return group;
+}
+
+
+
+// ==========================================
+// BUILD 3D WORLD
+// ==========================================
+
+function buildWorld(){
+
+ scene=new THREE.Scene();
+
+ scene.background=new THREE.Color(0x050b18);
+
+ scene.fog=new THREE.FogExp2(0x091624,.018);
+
+ camera=new THREE.PerspectiveCamera(
+  65,
+  innerWidth/innerHeight,
+  .1,
+  700
+ );
+
+ camera.position.set(0,5,13);
+
+ renderer=new THREE.WebGLRenderer({
+  antialias:false,
+  powerPreference:"high-performance"
+ });
+
+ renderer.setPixelRatio(
+  Math.min(devicePixelRatio,1.5)
+ );
+
+ renderer.setSize(innerWidth,innerHeight);
+
+ renderer.outputColorSpace=THREE.SRGBColorSpace;
+
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;
+
+ renderer.toneMappingExposure=1.1;
+
+ document.body.appendChild(renderer.domElement);
+
+ // Lighting
+ scene.add(
+  new THREE.HemisphereLight(
+   0x9fcaff,
+   0x10151b,
+   1.5
+  )
+ );
+
+ const moonLight=new THREE.DirectionalLight(
+  0x9bcaff,2.2
+ );
+
+ moonLight.position.set(-25,40,20);
+
+ scene.add(moonLight);
+
+ // Ground
+ const ground=addMesh(
+  scene,
+  new THREE.PlaneGeometry(500,500),
+  mat(0x101b1c),
+  0,-.12,0
+ );
+
+ ground.rotation.x=-Math.PI/2;
+
+ // Mountains
+ const hillMat=mat(0x111d2b);
+
+ for(let i=0;i<18;i++){
+
+  const a=i/18*Math.PI*2;
+  const r=48+(i%4)*8;
+
+  const hill=addMesh(
+   scene,
+   new THREE.ConeGeometry(
+    10+(i%3)*4,
+    22+(i%5)*5,
+    6
+   ),
+   hillMat,
+   Math.cos(a)*r,
+   8,
+   Math.sin(a)*r
+  );
+
+  hill.rotation.z=(i%3)*.08;
+ }
+
+ // River
+ const water=addMesh(
+  scene,
+  new THREE.PlaneGeometry(13,90),
+  new THREE.MeshStandardMaterial({
+   color:0x123b57,
+   roughness:.22,
+   metalness:.5,
+   emissive:0x061c35
+  }),
+  -15,.03,5
+ );
+
+ water.rotation.x=-Math.PI/2;
+ water.rotation.z=-.2;
+
+ // Forest
+ for(let i=0;i<120;i++){
+
+  const a=Math.random()*Math.PI*2;
+  const r=13+Math.random()*95;
+
+  makeTree(
+   Math.cos(a)*r,
+   Math.sin(a)*r,
+   .65+Math.random()*.8
+  );
+ }
+
+ // Ancient ruins
+ const stone=mat(0x343b45);
+
+ const rune=mat(
+  0x246b9b,.35,.2,0x0877c9,1.3
+ );
+
+ for(let i=0;i<9;i++){
+
+  const x=-9+i*2.3;
+  const z=-24-(i%3)*2;
+
+  const pillar=addMesh(
+   scene,
+   new THREE.CylinderGeometry(.48,.62,5,7),
+   stone,x,2.5,z
+  );
+
+  pillar.rotation.z=(i%2?.12:-.1);
+
+  addMesh(
+   scene,
+   new THREE.BoxGeometry(.9,.12,.9),
+   rune,x,4.9,z
+  );
+ }
+
+ // Crater rim
+ const crater=addMesh(
+  scene,
+  new THREE.TorusGeometry(5.7,.65,8,48),
+  mat(0x28333d),
+  0,.12,-4
+ );
+
+ crater.rotation.x=Math.PI/2;
+
+ // Blue cosmic cracks
+ const crackMat=mat(
+  0x168bdb,.25,.1,0x087bdb,2
+ );
+
+ for(let i=0;i<12;i++){
+
+  const a=i/12*Math.PI*2;
+
+  const crack=addMesh(
+   scene,
+   new THREE.BoxGeometry(.08,.04,5),
+   crackMat,
+   Math.cos(a)*2.5,
+   .04,
+   -4+Math.sin(a)*2.5
+  );
+
+  crack.rotation.y=-a;
+ }
+
+ // Starfield
+ const starGeometry=new THREE.BufferGeometry();
+ const positions=[];
+
+ for(let i=0;i<1200;i++){
+
+  positions.push(
+   (Math.random()-.5)*500,
+   (Math.random()-.5)*300-40,
+   (Math.random()-.5)*500
+  );
+ }
+
+ starGeometry.setAttribute(
+  "position",
+  new THREE.Float32BufferAttribute(positions,3)
+ );
+
+ stars=new THREE.Group();
+
+ stars.add(
+  new THREE.Points(
+   starGeometry,
+   new THREE.PointsMaterial({
+    color:0xc4e5ff,
+    size:.65
+   })
+  )
+ );
+
+ scene.add(stars);
+
+ // Distant Earth
+ earth=new THREE.Group();
+
+ addMesh(
+  earth,
+  new THREE.SphereGeometry(12,24,18),
+  mat(0x163b66,.9,.05,0x071d48,.5),
+  0,0,0
+ );
+
+ addMesh(
+  earth,
+  new THREE.SphereGeometry(12.18,24,18),
+  new THREE.MeshBasicMaterial({
+   color:0x7198ba,
+   transparent:true,
+   opacity:.12,
+   wireframe:true
+  }),
+  0,0,0
+ );
+
+ earth.position.set(-20,23,-80);
+
+ scene.add(earth);
+
+ // Distant planet
+ addMesh(
+  scene,
+  new THREE.SphereGeometry(5,20,16),
+  mat(0x382c51),
+  45,32,-100
+ );
+
+ // Main character
+ player=createBoy();
+
+ player.position.set(0,0,-4);
+
+ clock=new THREE.Clock();
+}
+
+
+// ==========================================
+// CINEMATIC CONTROL
+// ==========================================
+
+function beginCinematic(){
+
+ if(started)return;
+
+ started=true;
+ cinematic=true;
+ gameplay=false;
+
+ $("loading").style.display="none";
+ $("hud").style.display="block";
+
+ $("controls").style.display="none";
+
+ clock.start();
+
+ setPhase(0);
+}
+
+
+function enterGameplay(){
+
+ cinematic=false;
+ gameplay=true;
+
+ $("caption").style.opacity="0";
+
+ $("controls").style.display="block";
+
+ $("skip").style.display="none";
+
+ player.position.set(0,0,3);
+
+ camera.position.set(0,4,10);
+}
+
+
+// ==========================================
+// CINEMATIC CAMERA SEQUENCES
+// ==========================================
+
+function updateCinematic(dt){
+
+ const t=clock.elapsedTime-phaseStart;
+
+ // 1. Cosmic opening
+ if(phase===0){
+
+  camera.position.set(
+   Math.sin(t*.2)*3,
+   8,
+   30-t*7
+  );
+
+  camera.lookAt(0,10,-35);
+
+  earth.rotation.y+=dt*.08;
+ }
+
+ // 2. Falling boy
+ if(phase===1){
+
+  player.position.set(
+   0,
+   24-t*4,
+   -8
+  );
+
+  camera.position.set(
+   2,
+   player.position.y+4,
+   player.position.z+12
+  );
+
+  camera.lookAt(player.position);
+ }
+
+ // 3. Atmospheric descent
+ if(phase===2){
+
+  player.position.y=Math.max(0,8-t*2);
+
+  camera.position.set(
+   0,
+   player.position.y+3,
+   player.position.z+9
+  );
+
+  camera.lookAt(player.position);
+ }
+
+ // 4. Reveal the forest
+ if(phase===3){
+
+  camera.position.lerp(
+   new THREE.Vector3(18,24,38),
+   .018
+  );
+
+  camera.lookAt(0,0,0);
+ }
+
+ // 5. Impact
+ if(phase===4){
+
+  player.position.set(
+   0,
+   Math.max(0,3-t*2),
+   -4
+  );
+
+  camera.position.set(
+   0,
+   8,
+   12-t*2
+  );
+
+  camera.lookAt(0,0,-4);
+ }
+
+ // 6. Crater aerial view
+ if(phase===5){
+
+  camera.position.lerp(
+   new THREE.Vector3(0,20,15),
+   .025
+  );
+
+  camera.lookAt(0,0,-4);
+ }
+
+ // 7. Crater close-up
+ if(phase===6){
+
+  camera.position.lerp(
+   new THREE.Vector3(0,5,7),
+   .025
+  );
+
+  camera.lookAt(0,1,-4);
+ }
+
+ // 8. Awakening
+ if(phase===7){
+
+  camera.position.lerp(
+   new THREE.Vector3(1.2,2.7,2.5),
+   .025
+  );
+
+  camera.lookAt(.2,1.5,-4);
+ }
+
+ // 9. Eye awakening close-up
+ if(phase===8){
+
+  camera.position.lerp(
+   new THREE.Vector3(.2,2.25,1.4),
+   .04
+  );
+
+  camera.lookAt(0,2.05,-4);
+ }
+
+ if(t>phases[phase]){
+
+  if(phase<8){
+   setPhase(phase+1);
+  }else{
+   enterGameplay();
+  }
+ }
+}
+ 
+// ==========================================
+// PLAYER MOVEMENT
+// ==========================================
+
+function updatePlayer(dt){
+
+ const forward=new THREE.Vector3(
+  Math.sin(yaw),0,Math.cos(yaw)
+ );
+
+ const right=new THREE.Vector3(
+  forward.z,0,-forward.x
+ );
+
+ const movement=forward.clone()
+  .multiplyScalar(moveZ)
+  .add(right.multiplyScalar(moveX));
+
+ if(movement.lengthSq()>1){
+  movement.normalize();
+ }
+
+ player.position.addScaledVector(
+  movement,
+  dt*5
+ );
+
+ if(movement.lengthSq()>.001){
+
+  player.rotation.y=Math.atan2(
+   movement.x,
+   movement.z
+  );
+ }
+
+ // Gravity
+ playerVelocity-=18*dt;
+
+ player.position.y+=playerVelocity*dt;
+
+ if(player.position.y<0){
+
+  player.position.y=0;
+  playerVelocity=0;
+ }
+
+ // Jump
+ if(jumpQueued&&player.position.y===0){
+
+  playerVelocity=7.5;
+ }
+
+ jumpQueued=false;
+
+ // Third-person camera
+ const target=new THREE.Vector3(
+  player.position.x,
+  player.position.y+3.4,
+  player.position.z+7
+ );
+
+ camera.position.lerp(target,.09);
+
+ camera.lookAt(
+  player.position.x,
+  player.position.y+1.2,
+  player.position.z-1
+ );
+}
+ 
+function updateHeroAnimation(dt) {
+  if (!player) return;
+
+  const hero = player.userData.sprite;
+  if (!hero) return;
+
+  const moving =
+    Math.abs(moveX) > 0.05 ||
+    Math.abs(moveZ) > 0.05;
+
+  heroMoveTime += dt * (moving ? 11 : 2);
+
+  if (moving) {
+    const bob = Math.abs(Math.sin(heroMoveTime)) * 0.09;
+    const squash = Math.sin(heroMoveTime * 2) * 0.025;
+
+    hero.position.y = 2 + bob;
+
+    hero.scale.set(
+      3 * (1 - squash) * heroFacing,
+      4 * (1 + squash),
+      1
+    );
+
+    if (Math.abs(moveX) > 0.05) {
+      heroFacing = moveX > 0 ? 1 : -1;
+    }
+
+    hero.material.rotation = -moveX * 0.06;
+
+  } else {
+    hero.position.y =
+      2 + Math.sin(heroMoveTime) * 0.025;
+
+    hero.scale.set(
+      3 * heroFacing,
+      4 + Math.sin(heroMoveTime) * 0.025,
+      1
+    );
+
+    hero.material.rotation = 0;
+  }
+}
+updateHeroAnimation(dt);
+
+// ==========================================
+// MAIN RENDER LOOP
+// ==========================================
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  if (!renderer) return;
+
+  const dt = Math.min(clock.getDelta() || 0.016, 0.05);
+
+  if (started) {
+    if (cinematic) {
+      updateCinematic(dt);
+    }
+
+    if (gameplay) {
+      updatePlayer(dt);
+    }
+
+    stars.rotation.y += dt * 0.003;
+
+    renderer.render(scene, camera);
+  }
+}
+
+
+// ==========================================
+// MOBILE CONTROLS
+// ==========================================
+
+function setupControls(){
+
+ const base=$("stickBase");
+ const knob=$("stick");
+
+ let pointer=null;
+ let cx=0;
+ let cy=0;
+
+ function reset(){
+
+  pointer=null;
+
+  moveX=0;
+  moveZ=0;
+
+  knob.style.transform="translate(0,0)";
+ }
+
+ base.addEventListener("pointerdown",e=>{
+
+  pointer=e.pointerId;
+
+  base.setPointerCapture(pointer);
+
+  const rect=base.getBoundingClientRect();
+
+  cx=rect.left+rect.width/2;
+  cy=rect.top+rect.height/2;
+ });
+
+ base.addEventListener("pointermove",e=>{
+
+  if(pointer!==e.pointerId)return;
+
+  let dx=e.clientX-cx;
+  let dy=e.clientY-cy;
+
+  const length=Math.hypot(dx,dy);
+  const max=38;
+
+  if(length>max){
+
+   dx=dx/length*max;
+   dy=dy/length*max;
+  }
+
+  knob.style.transform=
+   `translate(${dx}px,${dy}px)`;
+
+  moveX=dx/max;
+  moveZ=-dy/max;
+ });
+
+ base.addEventListener("pointerup",reset);
+ base.addEventListener("pointercancel",reset);
+
+ $("jump").addEventListener(
+  "pointerdown",
+  ()=>{
+   jumpQueued=true;
+  }
+ );
+
+ // Keyboard controls
+ addEventListener("keydown",e=>{
+
+  if(e.key==="w"||e.key==="ArrowUp")moveZ=1;
+  if(e.key==="s"||e.key==="ArrowDown")moveZ=-1;
+
+  if(e.key==="a"||e.key==="ArrowLeft")moveX=-1;
+  if(e.key==="d"||e.key==="ArrowRight")moveX=1;
+
+  if(e.code==="Space")jumpQueued=true;
+ });
+
+ addEventListener("keyup",e=>{
+
+  if(["w","s","ArrowUp","ArrowDown"].includes(e.key)){
+   moveZ=0;
+  }
+
+  if(["a","d","ArrowLeft","ArrowRight"].includes(e.key)){
+   moveX=0;
+  }
+ });
+}
+
+
+// ==========================================
+// BUTTON EVENTS
+// ==========================================
+
+$("start").addEventListener(
+ "click",
+ beginCinematic
+);
+
+$("skip").addEventListener("click",()=>{
+
+ if(!started){
+  beginCinematic();
+ }
+
+ if(cinematic){
+
+  setPhase(8);
+
+  phaseStart=
+   clock.elapsedTime-phases[8]-.1;
+ }
+});
+
+$("retry").addEventListener(
+ "click",
+ ()=>location.reload()
+);
+
+
+// ==========================================
+// RESIZE
+// ==========================================
+
+addEventListener("resize",()=>{
+
+ if(camera&&renderer){
+
+  camera.aspect=innerWidth/innerHeight;
+
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(innerWidth,innerHeight);
+ }
+});
+
+
+// ==========================================
+// INITIALIZE GAME
+// ==========================================
+
+(async()=>{
+
+ try{
+
+  status.textContent="LOADING 3D ENGINE…";
+  bar.style.width="18%";
+
+  THREE=await loadThree();
+
+  bar.style.width="55%";
+
+  status.textContent=
+   "BUILDING THE FORGOTTEN FOREST…";
+
+  buildWorld();
+
+  setupControls();
+
+  bar.style.width="100%";
+
+  status.textContent="THE REALM IS READY.";
+
+  $("start").style.display="inline-block";
+
+  animate();
+
+ }catch(error){
+
+  status.textContent="THE REALM COULD NOT LOAD.";
+
+  err.style.display="block";
+
+  err.textContent=
+   "Could not load the 3D engine. Check your internet connection, or download Three.js into the libs folder.\n\n"+
+   (error?.message||String(error));
+
+  $("retry").style.display="inline-block";
+ }
+
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Shadow of the Monarch - Orientation</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    height: 100vh;
+    background: radial-gradient(ellipse, #17234c, #03030b);
+    color: white;
+    font-family: Georgia, serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+}
+
+main {
+    padding: 25px;
+}
+
+h1 {
+    letter-spacing: 4px;
+}
+
+p {
+    color: #aab8df;
+}
+
+button {
+    display: block;
+    margin: 30px auto 0;
+    padding: 16px 35px;
+    background: #354f9d;
+    border: 1px solid #a9bdff;
+    color: white;
+    font-size: 16px;
+    letter-spacing: 2px;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.4;
+}
+</style>
+</head>
+
+<body>
+
+<main>
+    <h1>LANDSCAPE READY</h1>
+
+    <p>Your device is ready to enter the realm.</p>
+
+    <button id="continueBtn">CONTINUE</button>
+</main>
+
+<script>
+
+const button = document.getElementById("continueBtn");
+
+button.addEventListener("click", async function () {
+
+    button.disabled = true;
+    button.textContent = "ENTERING THE REALM...";
+
+    try {
+        // Request fullscreen directly from the button tap
+        await document.documentElement.requestFullscreen();
+
+        // Verify fullscreen actually activated
+        if (document.fullscreenElement) {
+            button.textContent = "FULLSCREEN ACTIVATED";
+
+            // Allow the browser to update its fullscreen state
+            await new Promise(resolve => setTimeout(resolve, 300));
+
+            window.location.href = "intro.html";
+        } else {
+            throw new Error("Fullscreen was not activated");
+        }
+
+    } catch (error) {
+        console.log("Fullscreen error:", error);
+
+        button.disabled = false;
+        button.textContent = "CONTINUE";
+
+        alert("Chrome could not activate fullscreen. Please try again.");
+    }
+
+});
+
+</script>
+
+</body>
+</html>

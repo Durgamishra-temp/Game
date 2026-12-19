@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shadow of the Monarch</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    color: #edf0ff;
+    background: radial-gradient(
+        ellipse at 50% 45%,
+        #1b2854,
+        #050612 55%,
+        #010106
+    );
+    font-family: Georgia, serif;
+    overflow: hidden;
+}
+
+main {
+    padding: 24px;
+    position: relative;
+    z-index: 1;
+}
+
+h1 {
+    font-size: clamp(2rem, 7vw, 5rem);
+    letter-spacing: .12em;
+    text-shadow: 0 0 25px #668cff;
+    margin: 0;
+}
+
+p {
+    letter-spacing: .25em;
+    color: #9caedb;
+}
+
+button {
+    margin-top: 30px;
+    padding: 17px 38px;
+    color: #fff;
+    background: linear-gradient(120deg, #263c7a, #526cbe);
+    border: 1px solid #a6baff;
+    letter-spacing: .2em;
+    cursor: pointer;
+}
+
+.star {
+    position: fixed;
+    width: 2px;
+    height: 2px;
+    background: #b9d1ff;
+    border-radius: 50%;
+    box-shadow: 0 0 9px #9fc0ff;
+    animation: blink 2s infinite alternate;
+}
+
+@keyframes blink {
+    to {
+        opacity: .15;
+        transform: scale(2);
+    }
+}
+</style>
+</head>
+
+<body>
+
+<main>
+    <h1>SHADOW<br>OF THE MONARCH</h1>
+
+    <p>THE STARS HAVE FORGOTTEN YOUR NAME</p>
+
+    <button onclick="location.href='scene1.html'">
+        BEGIN JOURNEY
+    </button>
+</main>
+
+<script>
+for (let i = 0; i < 100; i++) {
+    let s = document.createElement('i');
+    s.className = 'star';
+    s.style.left = Math.random() * 100 + '%';
+    s.style.top = Math.random() * 100 + '%';
+    s.style.animationDelay = Math.random() * 3 + 's';
+    document.body.appendChild(s);
+}
+</script>
+
+</body>
+</html>
